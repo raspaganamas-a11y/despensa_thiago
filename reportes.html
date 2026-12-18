@@ -1,0 +1,727 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3" style="background-color: #F8F9FA; min-height: 100vh;">
+    
+    <!-- Barra de Filtros y Selector de Fechas Unificado -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+        <div>
+            <h2 class="fw-bold text-dark mb-1">📊 Panel de Reportes y Análisis Financiero</h2>
+            <p class="text-muted mb-0 small">Visualización integral del rendimiento operativo del {{ periodo_texto }}.</p>
+        </div>
+        
+        <div class="card border-0 shadow-sm rounded-4 p-3 bg-white">
+            <form method="GET" action="{{ url_for('reportes') }}" class="row g-2 align-items-end">
+                <div class="col-auto">
+                    <label class="form-label small fw-bold mb-1">Desde</label>
+                    <input type="date" name="desde" value="{{ fecha_reporte.isoformat() }}" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-auto">
+                    <label class="form-label small fw-bold mb-1">Hasta</label>
+                    <input type="date" name="hasta" value="{{ fecha_hasta.isoformat() }}" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-dark btn-sm px-4 rounded-pill fw-semibold shadow-sm">Ver movimientos</button>
+                </div>
+            </form>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <a class="btn btn-outline-secondary btn-sm rounded-pill" href="{{ atajos.hoy }}">Hoy</a>
+                <a class="btn btn-outline-secondary btn-sm rounded-pill" href="{{ atajos.mes_actual }}">Este mes</a>
+                <a class="btn btn-outline-secondary btn-sm rounded-pill" href="{{ atajos.mes_anterior }}">Mes anterior</a>
+                <a class="btn btn-outline-secondary btn-sm rounded-pill" href="{{ atajos.ultimos_30 }}">Últimos 30 días</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel Superior de Métricas Clave (KPI Cards) -->
+    <div class="row g-3 mb-4">
+        <div class="col-xl-3 col-md-6">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 bg-white border-start border-4 border-success">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="text-uppercase text-muted fw-bold" style="font-size: 0.75rem;">Ventas en Efectivo</span>
+                        <h4 class="fw-bold text-success mb-0 mt-1">Gs. {{ "{:,.0f}".format(total_efectivo) }}</h4>
+                    </div>
+                    <div class="rounded-circle p-2 bg-success bg-opacity-10 text-success">
+                        <i class="bi bi-cash-stack fs-4"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 bg-white border-start border-4 border-primary">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="text-uppercase text-muted fw-bold" style="font-size: 0.75rem;">Ventas Tarjeta / QR</span>
+                        <h4 class="fw-bold text-primary mb-0 mt-1">Gs. {{ "{:,.0f}".format(total_tarjeta) }}</h4>
+                    </div>
+                    <div class="rounded-circle p-2 bg-primary bg-opacity-10 text-primary">
+                        <i class="bi bi-credit-card fs-4"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 bg-white border-start border-4 border-warning">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="text-uppercase text-muted fw-bold" style="font-size: 0.75rem;">Fiados del Día</span>
+                        <h4 class="fw-bold text-warning mb-0 mt-1">Gs. {{ "{:,.0f}".format(total_fiado) }}</h4>
+                    </div>
+                    <div class="rounded-circle p-2 bg-warning bg-opacity-10 text-warning">
+                        <i class="bi bi-journal-bookmark fs-4"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 bg-white border-start border-4 border-dark">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="text-uppercase text-muted fw-bold" style="font-size: 0.75rem;">Ganancia Neta</span>
+                        <h4 class="fw-bold text-dark mb-0 mt-1">Gs. {{ "{:,.0f}".format(ganancia_neta) }}</h4>
+                    </div>
+                    <div class="rounded-circle p-2 bg-dark bg-opacity-10 text-dark">
+                        <i class="bi bi-graph-up-arrow fs-4"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenedor general en acordeones modernos corporativos -->
+    <div class="accordion custom-accordion shadow-sm rounded-4 overflow-hidden border-0 bg-white mb-5" id="accordionReportes">
+        
+        <!-- 1. P/CONSUMO -->
+        <div class="accordion-item border-0 border-bottom">
+            <h2 class="accordion-header" id="headingConsumo">
+                <button class="accordion-button collapsed fw-semibold text-dark bg-white py-3 px-4 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#collapseConsumo" aria-expanded="false" aria-controls="collapseConsumo">
+                    <div class="d-flex justify-content-between align-items-center w-100 me-3">
+                        <span class="d-flex align-items-center gap-2">
+                            <span class="p-2 rounded-3 bg-light text-info"><i class="bi bi-tag"></i></span>
+                            P/CONSUMO del {{ periodo_texto }}
+                        </span>
+                        <span class="badge bg-dark fs-6 rounded-pill px-3 py-1">Total: Gs. {{ "{:,.0f}".format(total_consumo) }}</span>
+                    </div>
+                </button>
+            </h2>
+            <div id="collapseConsumo" class="accordion-collapse collapse" aria-labelledby="headingConsumo" data-bs-parent="#accordionReportes">
+                <div class="accordion-body bg-white p-4">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-3" style="font-size: 0.92rem;">
+                            <thead class="text-secondary text-uppercase fw-bold bg-light rounded" style="font-size: 0.75rem;">
+                                <tr><th class="py-3 px-3">Ticket</th><th>Hora</th><th>Cliente</th><th>Detalle</th><th class="text-end">Importe</th></tr>
+                            </thead>
+                            <tbody>
+                                {% for venta_consumo in ventas_consumo %}
+                                <tr class="border-bottom border-light">
+                                    <td class="px-3 py-3 fw-bold">#{{ venta_consumo.id }}</td>
+                                    <td>{{ venta_consumo.fecha.strftime('%H:%M') }}</td>
+                                    <td>{{ venta_consumo.cliente }}</td>
+                                    <td><small class="text-muted">{{ venta_consumo.detalle }}</small></td>
+                                    <td class="text-end fw-bold">Gs. {{ "{:,.0f}".format(venta_consumo.total) }}</td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="5" class="text-center text-muted py-4">No hay consumos P/CONSUMO en este período.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <small class="text-muted">Se registra como venta y descuenta stock, pero no se suma al efectivo ni a los ingresos de caja.</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. CUENTAS FIADAS PENDIENTES -->
+        <div class="accordion-item border-0 border-bottom">
+            <h2 class="accordion-header" id="headingFiados">
+                <button class="accordion-button collapsed fw-semibold text-dark bg-white py-3 px-4 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#collapseFiados" aria-expanded="false" aria-controls="collapseFiados">
+                    <div class="d-flex justify-content-between align-items-center w-100 me-3">
+                        <span class="d-flex align-items-center gap-2">
+                            <span class="p-2 rounded-3 bg-light text-warning"><i class="bi bi-journal-text"></i></span>
+                            📒 Cuentas fiadas pendientes
+                        </span>
+                        <span class="badge bg-warning text-dark fs-6 rounded-pill px-3 py-1">
+                            Saldo total: Gs. {{ "{:,.0f}".format(total_deuda_fiado) }}
+                        </span>
+                    </div>
+                </button>
+            </h2>
+            <div id="collapseFiados" class="accordion-collapse collapse" aria-labelledby="headingFiados" data-bs-parent="#accordionReportes">
+                <div class="accordion-body bg-white p-4">
+                    {% if cantidad_fiados_vencidos or cantidad_fiados_hoy %}
+                    <div class="alert alert-danger border-0 shadow-sm rounded-4" role="alert">
+                        <strong>Atención:</strong>
+                        {% if cantidad_fiados_vencidos %}{{ cantidad_fiados_vencidos }} cuenta(s) vencida(s).{% endif %}
+                        {% if cantidad_fiados_hoy %}{{ cantidad_fiados_hoy }} cuenta(s) vencen hoy.{% endif %}
+                        Revisa los clientes y contáctalos para recordarles el pago.
+                    </div>
+                    {% endif %}
+
+                    {% for cuenta in cuentas_fiado %}
+                    <section class="card mb-4 border shadow-sm rounded-4 overflow-hidden {% if cuenta.vencida %}border-danger{% elif cuenta.vence_hoy %}border-warning{% else %}border-secondary border-opacity-25{% endif %}">
+                        <div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center gap-2 py-3 px-4">
+                            <div>
+                                <strong class="text-dark">{{ cuenta.cliente }}</strong>
+                                {% if cuenta.documento and cuenta.documento != 'Sin cédula/RUC' %}
+                                <small class="text-muted"> · Doc. {{ cuenta.documento }}</small>
+                                {% endif %}
+                                <small class="text-muted"> · {{ cuenta.ventas|length }} venta(s)</small>
+                            </div>
+                            <strong class="text-danger fs-6">
+                                Pendiente: Gs. {{ "{:,.0f}".format(cuenta.saldo_total) }}
+                            </strong>
+                        </div>
+                        {% if puede_editar_reportes %}
+                        <form method="POST" id="pago-cuenta-{{ loop.index }}"
+                              action="{{ url_for('registrar_pago_cuenta_fiado', venta_id=cuenta.ventas[0].venta.id) }}"
+                              class="m-0">
+                            <input type="hidden" name="fecha_reporte" value="{{ fecha_reporte.isoformat() }}">
+                            <input type="hidden" name="fecha_hasta" value="{{ fecha_hasta.isoformat() }}">
+                        {% endif %}
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0" style="font-size: 0.92rem;">
+                                <thead class="table-light text-secondary text-uppercase fw-bold" style="font-size: 0.75rem;">
+                                    <tr>
+                                        {% if puede_editar_reportes %}<th class="py-3 px-3">Abonar</th>{% endif %}
+                                        <th class="py-3">Venta</th>
+                                        <th class="py-3">Vencimiento</th>
+                                        <th class="py-3">Artículos / cantidad</th>
+                                        <th class="py-3 text-end">Total venta</th>
+                                        <th class="py-3 text-end">Pagado</th>
+                                        <th class="py-3 text-end">Saldo</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in cuenta.ventas %}
+                                    <tr class="border-bottom border-light {% if item.estado_pago == 'Vencido' %}table-danger bg-opacity-10{% elif item.estado_pago == 'Vence hoy' %}table-warning bg-opacity-10{% endif %}">
+                                        {% if puede_editar_reportes %}
+                                        <td class="px-3 py-3">
+                                            <input type="checkbox" class="form-check-input venta-fiado-checkbox"
+                                                   name="venta_ids" value="{{ item.venta.id }}"
+                                                   data-saldo="{{ item.saldo }}"
+                                                   aria-label="Incluir la venta #{{ item.venta.id }} en este abono">
+                                        </td>
+                                        {% endif %}
+                                        <td>
+                                            <span class="fw-bold">#{{ item.venta.id }}</span>
+                                            <small class="d-block text-muted">{{ item.venta.fecha.strftime('%d/%m/%Y') }}</small>
+                                        </td>
+                                        <td>
+                                            {% if item.venta.fecha_pago_fiado %}
+                                                {{ item.venta.fecha_pago_fiado.strftime('%d/%m/%Y') }}
+                                            {% else %}
+                                                <span class="text-danger">Sin fecha</span>
+                                            {% endif %}
+                                            <span class="badge {% if item.estado_pago == 'Vencido' %}bg-danger{% elif item.estado_pago == 'Vence hoy' %}bg-warning text-dark{% elif item.estado_pago == 'Sin fecha' %}bg-secondary{% else %}bg-success{% endif %} ms-1">
+                                                {{ item.estado_pago }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            {% if item.articulos %}
+                                                {{ item.cantidad_total|round(2) }}
+                                                <small class="d-block text-muted">{{ item.articulos|join(', ') }}</small>
+                                            {% else %}
+                                                —
+                                            {% endif %}
+                                        </td>
+                                        <td class="text-end">Gs. {{ "{:,.0f}".format(item.venta.total) }}</td>
+                                        <td class="text-end text-success">Gs. {{ "{:,.0f}".format(item.pagado) }}</td>
+                                        <td class="text-end fw-bold text-danger">Gs. {{ "{:,.0f}".format(item.saldo) }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                    <tr class="table-light fw-bold">
+                                        <td colspan="{% if puede_editar_reportes %}4{% else %}3{% endif %}" class="text-end py-3">TOTAL DE LA CUENTA</td>
+                                        <td class="text-end">Gs. {{ "{:,.0f}".format(cuenta.total_ventas) }}</td>
+                                        <td class="text-end text-success">Gs. {{ "{:,.0f}".format(cuenta.total_pagado) }}</td>
+                                        <td class="text-end text-danger">Gs. {{ "{:,.0f}".format(cuenta.saldo_total) }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        {% if puede_editar_reportes %}
+                        <div class="card-footer bg-light p-3 border-top">
+                            <div class="alert alert-info py-2 mb-3 border-0 small d-flex flex-wrap justify-content-between gap-2">
+                                <span>Total de ventas seleccionadas: <strong id="total-seleccionado-{{ loop.index }}">Gs. 0</strong></span>
+                                <span>Pago ingresado: <strong id="total-pago-{{ loop.index }}">Gs. 0</strong></span>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2 mb-3">
+                                <button type="button" class="btn btn-sm btn-outline-success fw-bold" data-modo="efectivo">Todo en efectivo</button>
+                                <button type="button" class="btn btn-sm btn-outline-primary fw-bold" data-modo="tarjeta">Todo con tarjeta / QR</button>
+                                <button type="button" class="btn btn-sm btn-outline-dark fw-bold" data-modo="mitad">Mitad y mitad</button>
+                            </div>
+                            <div class="row g-2 align-items-end">
+                                <div class="col-md-3">
+                                    <label class="form-label fw-bold mb-1 small">Efectivo (Gs.)</label>
+                                    <input type="number" name="monto_efectivo" class="form-control form-control-sm monto-efectivo-fiado"
+                                           min="0" max="0" step="1" inputmode="numeric" value="0">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-bold mb-1 small">Tarjeta / QR (Gs.)</label>
+                                    <input type="number" name="monto_tarjeta" class="form-control form-control-sm monto-tarjeta-fiado"
+                                           min="0" max="0" step="1" inputmode="numeric" value="0">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-bold mb-1 small">Nueva fecha para saldo pendiente</label>
+                                    <input type="date" name="fecha_pago_fiado" class="form-control form-control-sm"
+                                           min="{{ fecha_hoy_fiado.isoformat() }}">
+                                </div>
+                                <div class="col-md-3">
+                                    <button type="submit" class="btn btn-success btn-sm w-100 fw-bold py-2"
+                                            onclick="if (!this.form.querySelector('.venta-fiado-checkbox:checked')) { alert('Marca al menos una venta para abonar o actualizar su vencimiento.'); return false; } return confirm('¿Registrar el pago para las ventas seleccionadas?');">
+                                        Registrar pago / actualizar
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        </form>
+                        <script>
+                            (() => {
+                                const form = document.getElementById("pago-cuenta-{{ loop.index }}");
+                                const checkboxes = form.querySelectorAll(".venta-fiado-checkbox");
+                                const totalSeleccionado = document.getElementById("total-seleccionado-{{ loop.index }}");
+                                const totalPago = document.getElementById("total-pago-{{ loop.index }}");
+                                const inputEfectivo = form.querySelector(".monto-efectivo-fiado");
+                                const inputTarjeta = form.querySelector(".monto-tarjeta-fiado");
+                                const formatoGs = new Intl.NumberFormat("es-PY", { maximumFractionDigits: 0 });
+                                const entero = valor => Math.max(0, Math.floor(Number(valor) || 0));
+
+                                function sumaSeleccionada() {
+                                    return Math.floor(Array.from(checkboxes)
+                                        .filter(checkbox => checkbox.checked)
+                                        .reduce((acumulado, checkbox) => acumulado + Number(checkbox.dataset.saldo), 0));
+                                }
+
+                                function actualizarTotales() {
+                                    const suma = sumaSeleccionada();
+                                    let efectivo = entero(inputEfectivo.value);
+                                    let tarjeta = entero(inputTarjeta.value);
+                                    if (efectivo > suma) efectivo = suma;
+                                    if (efectivo + tarjeta > suma) tarjeta = suma - efectivo;
+                                    inputEfectivo.max = suma;
+                                    inputTarjeta.max = suma;
+                                    inputEfectivo.value = efectivo;
+                                    inputTarjeta.value = tarjeta;
+                                    totalSeleccionado.textContent = `Gs. ${formatoGs.format(suma)}`;
+                                    totalPago.textContent = `Gs. ${formatoGs.format(efectivo + tarjeta)}`;
+                                }
+
+                                form.querySelectorAll("[data-modo]").forEach(boton => {
+                                    boton.addEventListener("click", () => {
+                                        const suma = sumaSeleccionada();
+                                        if (!suma) {
+                                            alert("Marca primero las ventas que vas a abonar.");
+                                            return;
+                                        }
+                                        const modo = boton.dataset.modo;
+                                        if (modo === "efectivo") {
+                                            inputEfectivo.value = suma;
+                                            inputTarjeta.value = 0;
+                                        } else if (modo === "tarjeta") {
+                                            inputEfectivo.value = 0;
+                                            inputTarjeta.value = suma;
+                                        } else {
+                                            const mitad = Math.floor(suma / 2);
+                                            inputEfectivo.value = mitad;
+                                            inputTarjeta.value = suma - mitad;
+                                        }
+                                        actualizarTotales();
+                                    });
+                                });
+
+                                checkboxes.forEach(checkbox => checkbox.addEventListener("change", actualizarTotales));
+                                inputEfectivo.addEventListener("input", actualizarTotales);
+                                inputTarjeta.addEventListener("input", actualizarTotales);
+                                actualizarTotales();
+                            })();
+                        </script>
+                        {% endif %}
+                    </section>
+                    {% else %}
+                    <div class="alert alert-success border-0 shadow-sm rounded-4 mb-0">
+                        No hay cuentas fiadas pendientes.
+                    </div>
+                    {% endfor %}
+                    <small class="text-muted d-block mt-2">Los cobros en efectivo se suman al efectivo de caja del día; los cobrados con tarjeta / QR se registran aparte.</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. BOTELLAS DE VIDRIO PENDIENTES -->
+        <div class="accordion-item border-0 border-bottom">
+            <h2 class="accordion-header" id="headingBotellas">
+                <button class="accordion-button collapsed fw-semibold text-dark bg-white py-3 px-4 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#collapseBotellas" aria-expanded="false" aria-controls="collapseBotellas">
+                    <div class="d-flex justify-content-between align-items-center w-100 me-3">
+                        <span class="d-flex align-items-center gap-2">
+                            <span class="p-2 rounded-3 bg-light text-secondary"><i class="bi bi-box-seam"></i></span>
+                            🍾 Botellas de vidrio pendientes
+                        </span>
+                        <span class="badge bg-dark fs-6 rounded-pill px-3 py-1">{{ "{:,.0f}".format(total_botellas_pendientes) }} botella(s)</span>
+                    </div>
+                </button>
+            </h2>
+            <div id="collapseBotellas" class="accordion-collapse collapse" aria-labelledby="headingBotellas" data-bs-parent="#accordionReportes">
+                <div class="accordion-body bg-white p-4">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-3" style="font-size: 0.92rem;">
+                            <thead class="text-secondary text-uppercase fw-bold bg-light" style="font-size: 0.75rem;">
+                                <tr>
+                                    <th class="py-3 px-3">Fecha</th><th>Ticket</th><th>Cliente</th>
+                                    <th>Pendientes</th><th>Devueltas</th><th>Saldo</th>
+                                    {% if puede_editar_reportes %}<th>Registrar devolución</th>{% endif %}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for pendiente, venta in botellas_pendientes %}
+                                {% set saldo_botellas = pendiente.cantidad - pendiente.devueltas %}
+                                <tr class="border-bottom border-light">
+                                    <td class="px-3 py-3">{{ pendiente.fecha.strftime('%d/%m/%Y %H:%M') }}</td>
+                                    <td class="fw-bold">#{{ venta.id }}</td>
+                                    <td>{{ venta.cliente }}</td>
+                                    <td>{{ "{:,.0f}".format(pendiente.cantidad) }}</td>
+                                    <td>{{ "{:,.0f}".format(pendiente.devueltas) }}</td>
+                                    <td class="fw-bold text-danger">{{ "{:,.0f}".format(saldo_botellas) }}</td>
+                                    {% if puede_editar_reportes %}
+                                    <td>
+                                        <form method="POST"
+                                              action="{{ url_for('registrar_devolucion_botellas', botella_id=pendiente.id) }}"
+                                              class="d-flex gap-1">
+                                            <input type="hidden" name="fecha_reporte" value="{{ fecha_reporte.isoformat() }}">
+                            <input type="hidden" name="fecha_hasta" value="{{ fecha_hasta.isoformat() }}">
+                                            <input type="number" name="cantidad_devuelta" class="form-control form-control-sm"
+                                                   min="1" max="{{ saldo_botellas }}" step="1" inputmode="numeric"
+                                                   placeholder="Cantidad" aria-label="Botellas devueltas" required>
+                                            <button type="submit" class="btn btn-sm btn-success text-nowrap">Registrar</button>
+                                        </form>
+                                    </td>
+                                    {% endif %}
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="7" class="text-center text-muted py-4">No hay botellas pendientes.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. HISTORIAL DE CAJA / VENTAS -->
+        <div class="accordion-item border-0 border-bottom">
+            <h2 class="accordion-header" id="headingVentasHistorial">
+                <button class="accordion-button {% if not ticket_filtro %}collapsed{% endif %} fw-semibold text-dark bg-white py-3 px-4 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#collapseVentasHistorial" aria-expanded="{% if ticket_filtro %}true{% else %}false{% endif %}" aria-controls="collapseVentasHistorial">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="p-2 rounded-3 bg-light text-primary"><i class="bi bi-receipt"></i></span>
+                        <span>
+                            📊 {% if ticket_filtro %}Resultado del ticket #{{ ticket_filtro }}{% else %}Ventas del {{ periodo_texto }}{% endif %}
+                        </span>
+                    </div>
+                </button>
+            </h2>
+            <div id="collapseVentasHistorial" class="accordion-collapse collapse {% if ticket_filtro %}show{% endif %}" aria-labelledby="headingVentasHistorial" data-bs-parent="#accordionReportes">
+                <div class="accordion-body bg-white p-4">
+                    <form method="GET" action="{{ url_for('reportes') }}" class="row g-2 align-items-end mb-4 bg-light p-3 rounded-4">
+                        <input type="hidden" name="desde" value="{{ fecha_reporte.isoformat() }}">
+                        <input type="hidden" name="hasta" value="{{ fecha_hasta.isoformat() }}">
+                        <div class="col-sm-6 col-md-4">
+                            <label for="filtro_ticket" class="form-label fw-bold small">Buscar venta por número de ticket</label>
+                            <input type="number" id="filtro_ticket" name="ticket" class="form-control form-control-sm"
+                                   min="1" step="1" inputmode="numeric" value="{{ ticket_filtro }}"
+                                   placeholder="Ej.: 71">
+                        </div>
+                        <div class="col-auto">
+                            <button type="submit" class="btn btn-primary btn-sm px-3">Buscar ticket</button>
+                            {% if ticket_filtro %}
+                            <a href="{{ url_for('reportes', desde=fecha_reporte.isoformat(), hasta=fecha_hasta.isoformat()) }}"
+                               class="btn btn-outline-secondary btn-sm">Ver ventas del período</a>
+                            {% endif %}
+                        </div>
+                    </form>
+                    
+                    <div class="d-flex justify-content-end mb-3">
+                        <button onclick="window.print()" class="btn btn-outline-dark btn-sm fw-bold rounded-pill px-3">🖨️ Imprimir / Guardar PDF</button>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0" style="font-size: 0.92rem;">
+                            <thead class="text-secondary text-uppercase fw-bold bg-light" style="font-size: 0.75rem;">
+                                <tr>
+                                    <th class="py-3 px-3">Ticket</th>
+                                    <th class="py-3">Fecha y Hora</th>
+                                    <th class="py-3">Cajero</th>
+                                    <th class="py-3">Cliente</th>
+                                    <th class="py-3">Detalle</th>
+                                    <th class="py-3">Pago</th>
+                                    <th class="py-3 text-end">Total</th>
+                                    <th class="py-3 text-center">Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for v in ventas %}
+                                <tr class="border-bottom border-light">
+                                    <td class="px-3 py-3 fw-bold">#{{ v.id }}</td>
+                                    <td>{{ v.fecha.strftime('%d/%m/%Y %H:%M') }}</td>
+                                    <td>
+                                        <span class="fw-semibold text-primary">{{ v.cajero }}</span> 
+                                        <span class="badge bg-light text-secondary border small">{{ v.rol_cajero }}</span>
+                                    </td>
+                                    <td>{{ v.cliente }}</td>
+                                    <td><small class="text-muted">{{ v.detalle }}</small></td>
+                                    <td>
+                                        <span class="badge bg-light text-dark border">{{ v.metodo_pago }}</span>
+                                        {% if v.metodo_pago == 'Efectivo + Tarjeta / QR' %}
+                                        <small class="d-block text-muted" style="font-size: 0.75rem;">
+                                            Efectivo: Gs. {{ "{:,.0f}".format(v.monto_efectivo or 0) }} · 
+                                            Tarjeta: Gs. {{ "{:,.0f}".format(v.monto_tarjeta or 0) }}
+                                        </small>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end fw-bold {% if v.estado == 'anulada' %}text-muted text-decoration-line-through{% else %}text-success{% endif %}">
+                                        Gs. {{ "{:,.0f}".format(v.total) }}
+                                    </td>
+                                    <td class="text-center">
+                                        {% if v.estado == 'anulada' %}
+                                            <span class="badge bg-secondary">Anulada</span>
+                                            <small class="d-block text-muted" style="font-size: 0.75rem;">{{ v.motivo_anulacion }}</small>
+                                        {% else %}
+                                            <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3 py-1">Activa</span>
+                                            {% if puede_editar_reportes %}
+                                            <form method="POST" action="{{ url_for('anular_venta', venta_id=v.id) }}" class="mt-2">
+                                                <input name="motivo_anulacion" class="form-control form-control-sm mb-1"
+                                                       placeholder="Motivo para anular" required style="font-size: 0.8rem;">
+                                                {% if v.id in ventas_sin_detalle %}
+                                                <div class="form-check text-start mb-1 small">
+                                                    <input class="form-check-input" type="checkbox" name="anular_sin_ajuste_stock" value="si" id="sin-stock-{{ v.id }}" required>
+                                                    <label class="form-check-label text-danger" for="sin-stock-{{ v.id }}" style="font-size: 0.75rem;">Anular sin stock</label>
+                                                </div>
+                                                {% endif %}
+                                                <button class="btn btn-sm btn-outline-danger w-100 py-0" type="submit"
+                                                        onclick="return confirm('¿Confirmas anular esta venta?');">Anular</button>
+                                            </form>
+                                            {% endif %}
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="8" class="text-center text-muted py-4">No hay ventas registradas.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. MOVIMIENTOS DE CAJA MANUALES -->
+        <div class="accordion-item border-0 border-bottom">
+            <h2 class="accordion-header" id="headingMovCaja">
+                <button class="accordion-button collapsed fw-semibold text-dark bg-white py-3 px-4 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#collapseMovCaja" aria-expanded="false" aria-controls="collapseMovCaja">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="p-2 rounded-3 bg-light text-warning"><i class="bi bi-wallet2"></i></span>
+                        <span>💵 Movimientos de caja del período (Ingresos / Salidas)</span>
+                    </div>
+                </button>
+            </h2>
+            <div id="collapseMovCaja" class="accordion-collapse collapse" aria-labelledby="headingMovCaja" data-bs-parent="#accordionReportes">
+                <div class="accordion-body bg-white p-4">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0" style="font-size: 0.92rem;">
+                            <thead class="text-secondary text-uppercase fw-bold bg-light" style="font-size: 0.75rem;">
+                                <tr><th class="py-3 px-3">Hora</th><th>Tipo</th><th>Concepto</th><th>Usuario</th><th class="text-end">Monto</th><th class="text-center">Estado</th></tr>
+                            </thead>
+                            <tbody>
+                                {% for m in movimientos_caja %}
+                                <tr class="border-bottom border-light">
+                                    <td class="px-3 py-3">{{ m.fecha.strftime('%H:%M') }}</td>
+                                    <td><span class="badge {% if m.tipo == 'ingreso' %}bg-success{% else %}bg-danger{% endif %} bg-opacity-10 text-{{ 'success' if m.tipo == 'ingreso' else 'danger' }} px-2 py-1">{{ m.tipo|capitalize }}</span></td>
+                                    <td class="fw-medium">{{ m.concepto }}</td>
+                                    <td class="text-muted">{{ m.usuario }}</td>
+                                    <td class="text-end fw-bold">Gs. {{ "{:,.0f}".format(m.monto) }}</td>
+                                    <td class="text-center">
+                                        {% if m.estado == 'anulado' %}
+                                            <span class="badge bg-secondary">Anulado</span>
+                                        {% else %}
+                                            <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3 py-1">Activo</span>
+                                            {% if puede_editar_reportes %}
+                                            <form method="POST" action="{{ url_for('anular_movimiento_caja', movimiento_id=m.id) }}" class="mt-2">
+                                                <input name="motivo_anulacion" class="form-control form-control-sm mb-1" placeholder="Motivo" required style="font-size: 0.8rem;">
+                                                <button class="btn btn-sm btn-outline-danger w-100 py-0" type="submit" onclick="return confirm('¿Anular?');">Anular</button>
+                                            </form>
+                                            {% endif %}
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="6" class="text-center text-muted py-4">No hubo movimientos manuales de caja ese período.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. MOVIMIENTOS DE STOCK -->
+        <div class="accordion-item border-0 border-bottom">
+            <h2 class="accordion-header" id="headingStock">
+                <button class="accordion-button collapsed fw-semibold text-dark bg-white py-3 px-4 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#collapseStock" aria-expanded="false" aria-controls="collapseStock">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="p-2 rounded-3 bg-light text-secondary"><i class="bi bi-boxes"></i></span>
+                        <span>📦 Movimientos de stock del período</span>
+                    </div>
+                </button>
+            </h2>
+            <div id="collapseStock" class="accordion-collapse collapse" aria-labelledby="headingStock" data-bs-parent="#accordionReportes">
+                <div class="accordion-body bg-white p-4">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0" style="font-size: 0.92rem;">
+                            <thead class="text-secondary text-uppercase fw-bold bg-light" style="font-size: 0.75rem;">
+                                <tr>
+                                    <th class="py-3 px-3">Hora</th><th>Producto</th><th>Tipo</th><th>Cambio</th>
+                                    <th>Stock ant.</th><th>Stock nuevo</th><th>Motivo</th><th>Usuario</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for m in movimientos_stock %}
+                                <tr class="border-bottom border-light">
+                                    <td class="px-3 py-3">{{ m.fecha.strftime('%H:%M') }}</td>
+                                    <td>{{ m.producto }}<br><small class="text-muted">{{ m.codigo_barras }}</small></td>
+                                    <td><span class="badge bg-light text-dark border">{{ m.tipo|replace('_', ' ')|capitalize }}</span></td>
+                                    <td class="{% if m.cantidad < 0 %}text-danger{% else %}text-success{% endif %} fw-bold">{{ m.cantidad }}</td>
+                                    <td>{{ m.stock_anterior }}</td>
+                                    <td>{{ m.stock_nuevo }}</td>
+                                    <td><small class="text-muted">{{ m.motivo or '—' }}</small></td>
+                                    <td>{{ m.usuario }}</td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="8" class="text-center text-muted py-4">No hubo movimientos de stock ese período.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 7. CONTROL COMERCIAL -->
+        <div class="accordion-item border-0">
+            <h2 class="accordion-header" id="headingComercial">
+                <button class="accordion-button collapsed fw-semibold text-dark bg-white py-3 px-4 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#collapseComercial" aria-expanded="false" aria-controls="collapseComercial">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="p-2 rounded-3 bg-light text-primary"><i class="bi bi-bar-chart-line"></i></span>
+                        <span>📦 Control Comercial: Costos, Ganancias y Márgenes por Artículo</span>
+                    </div>
+                </button>
+            </h2>
+            <div id="collapseComercial" class="accordion-collapse collapse" aria-labelledby="headingComercial" data-bs-parent="#accordionReportes">
+                <div class="accordion-body bg-white p-4">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0" style="font-size: 0.92rem;">
+                            <thead class="text-secondary text-uppercase fw-bold bg-light" style="font-size: 0.75rem;">
+                                <tr>
+                                    <th class="py-3 px-3">Producto</th>
+                                    <th>Costo (Gs.)</th>
+                                    <th>Precio Venta (Gs.)</th>
+                                    <th>Ganancia Unit. (Gs.)</th>
+                                    <th>% Ganancia</th>
+                                    <th>Margen de Utilidad</th>
+                                    <th class="text-center">Stock Actual</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in lista_comercial %}
+                                <tr class="border-bottom border-light">
+                                    <td class="px-3 py-3 fw-bold">{{ item.nombre }}</td>
+                                    <td>Gs. {{ "{:,.0f}".format(item.costo) }}</td>
+                                    <td class="text-success fw-bold">Gs. {{ "{:,.0f}".format(item.precio) }}</td>
+                                    <td class="fw-bold text-primary">Gs. {{ "{:,.0f}".format(item.ganancia) }}</td>
+                                    <td><span class="badge bg-info bg-opacity-10 text-info fw-semibold">{{ "{:.1f}".format(item.porcentaje) }}%</span></td>
+                                    <td><span class="badge bg-success bg-opacity-10 text-success fw-semibold">{{ "{:.1f}".format(item.margen) }}%</span></td>
+                                    <td class="text-center"><span class="badge bg-secondary">{{ item.stock }}</span></td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="7" class="text-center text-muted py-4">No hay productos en el inventario.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- 8. COMPARATIVA MENSUAL -->
+        <div class="accordion-item border-0 border-top">
+            <h2 class="accordion-header" id="headingComparativa">
+                <button class="accordion-button collapsed fw-semibold text-dark bg-white py-3 px-4 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#collapseComparativa" aria-expanded="false" aria-controls="collapseComparativa">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="p-2 rounded-3 bg-light text-success"><i class="bi bi-graph-up"></i></span>
+                        <span>📈 Comparativa mensual (últimos 12 meses)</span>
+                    </div>
+                </button>
+            </h2>
+            <div id="collapseComparativa" class="accordion-collapse collapse" aria-labelledby="headingComparativa" data-bs-parent="#accordionReportes">
+                <div class="accordion-body bg-white p-4">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0" style="font-size: 0.92rem;">
+                            <thead class="text-secondary text-uppercase fw-bold bg-light" style="font-size: 0.75rem;">
+                                <tr>
+                                    <th class="py-3 px-3">Mes</th>
+                                    <th class="text-center">Ventas</th>
+                                    <th class="text-end">Total vendido</th>
+                                    <th class="text-end">Efectivo</th>
+                                    <th class="text-end">Tarjeta / QR</th>
+                                    <th class="text-end">Fiado</th>
+                                    <th class="text-end">P/Consumo</th>
+                                    <th class="text-end">Ganancia</th>
+                                    <th class="text-center">vs mes anterior</th>
+                                    <th class="text-center">Ver</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for fila in comparativa_meses %}
+                                <tr class="border-bottom border-light">
+                                    <td class="px-3 py-3 fw-bold">{{ fila.etiqueta }}</td>
+                                    <td class="text-center">{{ fila.ventas }}</td>
+                                    <td class="text-end fw-bold">Gs. {{ "{:,.0f}".format(fila.total) }}</td>
+                                    <td class="text-end text-success">Gs. {{ "{:,.0f}".format(fila.efectivo) }}</td>
+                                    <td class="text-end text-primary">Gs. {{ "{:,.0f}".format(fila.tarjeta) }}</td>
+                                    <td class="text-end text-warning">Gs. {{ "{:,.0f}".format(fila.fiado) }}</td>
+                                    <td class="text-end text-secondary">Gs. {{ "{:,.0f}".format(fila.consumo) }}</td>
+                                    <td class="text-end fw-bold">Gs. {{ "{:,.0f}".format(fila.ganancia) }}</td>
+                                    <td class="text-center">
+                                        {% if fila.variacion is not none %}
+                                        <span class="badge {% if fila.variacion >= 0 %}bg-success{% else %}bg-danger{% endif %}">{{ "{:+.1f}".format(fila.variacion) }}%</span>
+                                        {% else %}
+                                        —
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-center">
+                                        <a href="{{ fila.url }}" class="btn btn-sm btn-outline-dark">Ver mes</a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <small class="text-muted d-block mt-2">Incluye todas las ventas activas. Los cobros de fiados aparecen en "Movimientos de caja" del período en que se cobraron.</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .custom-accordion .accordion-button:not(.collapsed) {
+        background-color: #ffffff !important;
+        color: #212529 !important;
+        box-shadow: inset 0 -1px 0 rgba(0,0,0,.05);
+    }
+    .card {
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+</style>
+{% endblock %}

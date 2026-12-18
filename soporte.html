@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+{% block content %}
+{% macro badge_estado(estado) -%}
+<span class="badge rounded-pill {% if estado == 'resuelto' %}bg-success{% elif estado == 'rechazado' %}bg-dark{% elif estado == 'condicionado' %}bg-info text-dark{% elif estado == 'en_proceso' %}bg-warning text-dark{% else %}bg-danger{% endif %}">{{ estado|replace('_', ' ')|capitalize }}</span>
+{%- endmacro %}
+
+{% set orden_estados = [('abierto', 'Abiertos'), ('condicionado', 'Esperando información'), ('en_proceso', 'En proceso'), ('resuelto', 'Resueltos'), ('rechazado', 'Rechazados')] %}
+
+<style>
+  .sop-chat { max-height: 320px; overflow-y: auto; background: #f4f6f8; border-radius: .6rem; padding: .75rem; }
+  .sop-burbuja { max-width: 82%; border-radius: .6rem; padding: .45rem .7rem; font-size: .92rem; }
+  .sop-ticket summary { list-style: none; cursor: pointer; }
+  .sop-ticket summary::-webkit-details-marker { display: none; }
+  .sop-flecha { transition: transform .2s; display: inline-block; color: #6c757d; }
+  .sop-ticket[open] .sop-flecha { transform: rotate(180deg); }
+  .sop-ticket[open] { box-shadow: 0 .25rem .75rem rgba(0,0,0,.06); }
+  .sop-timeline-item { border-left: 3px solid #dee2e6; padding: .15rem 0 .15rem .6rem; margin-bottom: .6rem; }
+  .sop-filtro.active { background: #212529; color: #fff; }
+  .sop-conv-btn.active { background: #e7f1ff; }
+  .sop-toast { position: fixed; right: 1rem; bottom: 1rem; z-index: 1080; width: 300px; display: none; }
+  .sop-toast.visible { display: block; }
+</style>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h4 class="fw-bold mb-0">🎫 Soporte</h4>
+  {% if es_admin_sistema %}
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" class="btn btn-sm btn-outline-dark sop-filtro active" data-filtro="todos">Todos ({{ tickets|length }})</button>
+    {% for clave, titulo in orden_estados %}
+    <button type="button" class="btn btn-sm btn-outline-dark sop-filtro" data-filtro="{{ clave }}">{{ titulo }} ({{ tickets|selectattr('estado', 'equalto', clave)|list|length }})</button>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+{# ================= MENSAJERÍA ================= #}
+<section class="card border-0 shadow-sm mb-4" id="mensajeria">
+  <div class="card-header py-2 fw-bold {% if es_admin_sistema %}bg-primary text-white{% else %}bg-info text-dark{% endif %}">
+    💬 {% if es_admin_sistema %}Mensajes directos{% else %}Escribir a soporte{% endif %}
+  </div>
+
+  {% if es_admin_sistema %}
+  <div class="card-body p-0">
+    <div class="row g-0">
+      <div class="col-md-4 border-end">
+        <div class="list-group list-group-flush">
+          {% for conversacion in conversaciones %}
+          <button type="button" class="list-group-item list-group-item-action sop-conv-btn {% if loop.first %}active{% endif %}" data-conv="{{ conversacion.id }}">
+            <div class="d-flex justify-content-between">
+              <strong>{{ conversacion.usuario }}</strong>
+              <small class="text-muted">{{ conversacion.actualizado_en.strftime('%d/%m %H:%M') }}</small>
+            </div>
+            <small class="text-muted">{{ conversacion.rol_usuario }} · {{ conversacion.mensajes|length }} mensaje(s)</small>
+          </button>
+          {% else %}
+          <div class="p-3 text-muted small">Todavía no hay conversaciones.</div>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="col-md-8 p-3">
+        {% for conversacion in conversaciones %}
+        <div class="sop-conv-panel" data-conv-panel="{{ conversacion.id }}" {% if not loop.first %}hidden{% endif %}>
+          <div class="fw-bold mb-2">{{ conversacion.usuario }} <small class="text-muted fw-normal">({{ conversacion.rol_usuario }})</small></div>
+          <div class="sop-chat d-flex flex-column gap-2 mb-2">
+            {% for mensaje in conversacion.mensajes %}
+            {% set propio = mensaje.rol_usuario == 'admin_sistema' %}
+            <div class="sop-burbuja {% if propio %}bg-primary text-white ms-auto{% else %}bg-white border me-auto{% endif %}">
+              <div style="white-space: pre-wrap;">{{ mensaje.mensaje }}</div>
+              <small class="{% if propio %}text-white-50{% else %}text-muted{% endif %}">{{ mensaje.usuario }} · {{ mensaje.creado_en.strftime('%d/%m %H:%M') }}</small>
+            </div>
+            {% endfor %}
+          </div>
+          <form method="POST" class="d-flex gap-2">
+            <input type="hidden" name="accion" value="enviar_mensaje_directo">
+            <input type="hidden" name="conversacion_id" value="{{ conversacion.id }}">
+            <textarea name="mensaje_directo" class="form-control" rows="2" maxlength="2000" placeholder="Responder a {{ conversacion.usuario }}..." required></textarea>
+            <button type="submit" class="btn btn-primary">Enviar</button>
+          </form>
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">Cuando un cajero o administrador escriba, la conversación aparecerá aquí.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="card-body">
+    {% if conversaciones %}
+    {% set conversacion = conversaciones[0] %}
+    <div class="sop-chat d-flex flex-column gap-2 mb-3">
+      {% for mensaje in conversacion.mensajes %}
+      {% set propio = mensaje.rol_usuario == session.get('rol') and mensaje.usuario == session.get('username') %}
+      <div class="sop-burbuja {% if propio %}bg-primary text-white ms-auto{% else %}bg-white border me-auto{% endif %}">
+        <div style="white-space: pre-wrap;">{{ mensaje.mensaje }}</div>
+        <small class="{% if propio %}text-white-50{% else %}text-muted{% endif %}">{{ mensaje.usuario }} · {{ mensaje.creado_en.strftime('%d/%m %H:%M') }}</small>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <form method="POST" class="d-flex gap-2">
+      <input type="hidden" name="accion" value="enviar_mensaje_directo">
+      <textarea name="mensaje_directo" class="form-control" rows="2" maxlength="2000" placeholder="Escribe tu mensaje para soporte..." required></textarea>
+      <button type="submit" class="btn btn-primary">Enviar</button>
+    </form>
+    <small class="text-muted d-block mt-2">Para solicitudes no urgentes. Si tienes una emergencia de seguridad, usa el botón de emergencia.</small>
+  </div>
+  {% endif %}
+</section>
+
+{# ================= TICKETS ================= #}
+<section class="card border-0 shadow-sm mb-4">
+  <div class="card-header py-2 fw-bold {% if es_admin_sistema %}bg-dark text-white{% else %}bg-secondary text-white{% endif %}">
+    🎫 {% if es_admin_sistema %}Bandeja de tickets{% else %}Mis tickets{% endif %}
+  </div>
+  <div class="card-body">
+
+    {% if not es_admin_sistema %}
+    <details class="mb-3" {% if not tickets %}open{% endif %}>
+      <summary class="fw-bold text-primary" style="cursor: pointer;">➕ Nuevo ticket</summary>
+      <form method="POST" class="row g-2 mt-1">
+        <div class="col-12">
+          <input type="text" name="asunto" class="form-control" maxlength="120" placeholder="Asunto" required>
+        </div>
+        <div class="col-12">
+          <textarea name="descripcion" class="form-control" rows="3" maxlength="2000" placeholder="Describe el problema: qué pasó y qué estabas haciendo..." required></textarea>
+        </div>
+        <div class="col-12">
+          <button type="submit" class="btn btn-primary btn-sm">Enviar ticket al administrador</button>
+        </div>
+      </form>
+    </details>
+    {% endif %}
+
+    {% if not tickets %}
+    <div class="alert alert-light border mb-0">
+      {% if es_admin_sistema %}Todavía no se recibieron tickets.{% else %}Todavía no enviaste tickets de soporte.{% endif %}
+    </div>
+    {% endif %}
+
+    {% for clave, titulo in orden_estados %}
+      {% set grupo = tickets|selectattr('estado', 'equalto', clave)|list %}
+      {% if grupo %}
+      <div class="sop-grupo mb-3" data-estado="{{ clave }}">
+        <div class="small text-uppercase fw-bold text-muted mb-2">{{ titulo }} · {{ grupo|length }}</div>
+        {% for ticket in grupo %}
+        <details class="sop-ticket border rounded-3 mb-2 bg-white" data-estado="{{ ticket.estado }}">
+          <summary class="px-3 py-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <span class="small text-muted fw-bold">#{{ ticket.id }}</span>
+              <span class="fw-bold">{{ ticket.asunto }}</span>
+              {{ badge_estado(ticket.estado) }}
+              <span class="ms-auto small text-muted">{{ ticket.usuario }} · {{ ticket.creado_en.strftime('%d/%m %H:%M') }}</span>
+              <span class="sop-flecha">▾</span>
+            </div>
+          </summary>
+
+          <div class="px-3 pb-3 pt-2 border-top">
+            <div class="small bg-light rounded p-2 mb-3" style="white-space: pre-wrap;">{{ ticket.descripcion }}</div>
+
+            {% for interaccion in ticket.interacciones %}
+            <div class="sop-timeline-item">
+              <div class="small"><strong>{{ interaccion.usuario }}</strong> <span class="text-muted">({{ interaccion.rol_usuario }}) · {{ interaccion.creado_en.strftime('%d/%m/%Y %H:%M') }}</span></div>
+              <div style="white-space: pre-wrap;">{{ interaccion.mensaje }}</div>
+              {% if interaccion.tiene_captura %}
+              <a href="{{ url_for('ver_captura_soporte', interaccion_id=interaccion.id) }}" target="_blank" rel="noopener noreferrer" class="small">🖼️ Ver captura</a>
+              {% endif %}
+            </div>
+            {% else %}
+              {% if ticket.respuesta %}
+              <div class="sop-timeline-item">
+                <div class="small"><strong>Respuesta{% if ticket.respondido_por %} de {{ ticket.respondido_por }}{% endif %}</strong>
+                  {% if ticket.respondido_en %}<span class="text-muted">· {{ ticket.respondido_en.strftime('%d/%m/%Y %H:%M') }}</span>{% endif %}</div>
+                <div style="white-space: pre-wrap;">{{ ticket.respuesta }}</div>
+              </div>
+              {% endif %}
+            {% endfor %}
+
+            {% if not es_admin_sistema and ticket.estado == 'condicionado' %}
+            <div class="alert alert-info py-2 small mt-2 mb-2">
+              <strong>Se necesita más información.</strong> Responde lo que pidió el administrador. El ticket volverá a Abierto.
+            </div>
+            <form method="POST" enctype="multipart/form-data" class="row g-2">
+              <input type="hidden" name="ticket_id" value="{{ ticket.id }}">
+              <div class="col-12">
+                <textarea class="form-control" name="mensaje" rows="2" maxlength="2000" placeholder="Más detalles..."></textarea>
+              </div>
+              <div class="col-md-8">
+                <input class="form-control form-control-sm" name="captura" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
+                <small class="text-muted">PNG, JPG o WEBP; máximo 5 MB. Puedes enviar solo texto, solo captura o ambos.</small>
+              </div>
+              <div class="col-md-4">
+                <button type="submit" class="btn btn-primary btn-sm w-100">Enviar y reabrir</button>
+              </div>
+            </form>
+            {% endif %}
+
+            {% if es_admin_sistema %}
+            <form method="POST" class="row g-2 align-items-end border-top pt-3 mt-2">
+              <input type="hidden" name="ticket_id" value="{{ ticket.id }}">
+              <div class="col-md-3">
+                <label class="form-label small fw-bold mb-1" for="estado-{{ ticket.id }}">Cambiar estado</label>
+                <select class="form-select form-select-sm" id="estado-{{ ticket.id }}" name="estado" required>
+                  <option value="abierto" {% if ticket.estado == 'abierto' %}selected{% endif %}>Abierto</option>
+                  <option value="en_proceso" {% if ticket.estado == 'en_proceso' %}selected{% endif %}>En proceso</option>
+                  <option value="condicionado" {% if ticket.estado == 'condicionado' %}selected{% endif %}>Condicionado (pedir más detalles)</option>
+                  <option value="rechazado" {% if ticket.estado == 'rechazado' %}selected{% endif %}>Rechazado</option>
+                  <option value="resuelto" {% if ticket.estado == 'resuelto' %}selected{% endif %}>Resuelto</option>
+                </select>
+              </div>
+              <div class="col-md-7">
+                <label class="form-label small fw-bold mb-1" for="respuesta-{{ ticket.id }}">Respuesta o detalle solicitado</label>
+                <textarea class="form-control form-control-sm" id="respuesta-{{ ticket.id }}" name="respuesta" rows="2" maxlength="2000">{{ ticket.respuesta or '' }}</textarea>
+              </div>
+              <div class="col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100">Guardar</button>
+              </div>
+            </form>
+            {% endif %}
+          </div>
+        </details>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+</section>
+
+{# ================= AVISO DE NOVEDADES ================= #}
+<div id="sop-toast" class="sop-toast card shadow border-0">
+  <div class="card-body p-3">
+    <div class="fw-bold mb-1">📩 Hay novedades en soporte</div>
+    <div class="small text-muted mb-2">Llegó un mensaje o cambió el estado de un ticket.</div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-primary" id="sop-actualizar">Actualizar</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="sop-cerrar">Más tarde</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // Conversaciones (solo administrador)
+  document.querySelectorAll('.sop-conv-btn').forEach(boton => {
+    boton.addEventListener('click', () => {
+      const id = boton.dataset.conv;
+      document.querySelectorAll('.sop-conv-btn').forEach(b => b.classList.toggle('active', b === boton));
+      document.querySelectorAll('.sop-conv-panel').forEach(p => { p.hidden = p.dataset.convPanel !== id; });
+    });
+  });
+
+  // Filtros de tickets por estado (solo administrador)
+  document.querySelectorAll('.sop-filtro').forEach(boton => {
+    boton.addEventListener('click', () => {
+      const filtro = boton.dataset.filtro;
+      document.querySelectorAll('.sop-filtro').forEach(b => b.classList.toggle('active', b === boton));
+      document.querySelectorAll('.sop-grupo').forEach(grupo => {
+        grupo.hidden = filtro !== 'todos' && grupo.dataset.estado !== filtro;
+      });
+    });
+  });
+
+  // Aviso de novedades sin recargar la página
+  const urlActividad = "{{ url_for('soporte_actividad') }}";
+  const toast = document.getElementById('sop-toast');
+  let firmaVista = null;
+  let firmaActual = null;
+
+  async function consultarFirma() {
+    const respuesta = await fetch(urlActividad, { credentials: 'same-origin', cache: 'no-store' });
+    if (!respuesta.ok) return null;
+    return (await respuesta.json()).firma;
+  }
+
+  async function revisarNovedades() {
+    try {
+      const firma = await consultarFirma();
+      if (firma === null) return;
+      firmaActual = firma;
+      if (firmaVista === null) { firmaVista = firma; return; }
+      if (firma !== firmaVista) toast.classList.add('visible');
+    } catch (error) {
+      // Sin conexión: se intenta de nuevo en el siguiente ciclo.
+    }
+  }
+
+  document.getElementById('sop-actualizar').addEventListener('click', () => window.location.reload());
+  document.getElementById('sop-cerrar').addEventListener('click', () => {
+    toast.classList.remove('visible');
+    firmaVista = firmaActual;
+  });
+
+  revisarNovedades();
+  setInterval(revisarNovedades, 20000);
+})();
+</script>
+{% endblock %}

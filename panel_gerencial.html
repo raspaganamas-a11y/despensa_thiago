@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container-fluid px-3 px-lg-4 py-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-bold text-dark mb-1"><i class="bi bi-journal-check text-success me-2"></i>Panel Contabilidad</h1>
+      <p class="text-muted mb-0">Resumen administrativo y financiero · Hoy {{ hoy.strftime('%d/%m/%Y') }} · Mes {{ nombre_mes }}</p>
+    </div>
+    {% if session.get('rol') != 'gerente_general' %}<div class="d-flex gap-2">
+      <a class="btn btn-outline-success btn-sm" href="{{ url_for('administracion') }}"><i class="bi bi-building me-1"></i>Administración</a>
+      <a class="btn btn-outline-primary btn-sm" href="{{ url_for('reportes') }}"><i class="bi bi-file-earmark-bar-graph me-1"></i>Reportes completos</a>
+    </div>{% endif %}
+  </div>
+
+  {% if egresos_pendientes %}
+  <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 shadow-sm" role="alert">
+    <span><i class="bi bi-envelope-exclamation me-2"></i><strong>{{ egresos_pendientes|length }} egreso(s) esperan clasificacion contable.</strong> Asigna un rubro para conciliarlos.</span>
+    <a class="btn btn-sm btn-warning" href="#modificaciones">Ver modificaciones pendientes</a>
+  </div>
+  {% endif %}
+
+  <div class="row g-3 mb-4">
+    <div class="col-xl-3 col-md-6"><div class="card h-100 border-0 border-start border-4 border-primary shadow-sm rounded-4"><div class="card-body">
+      <div class="small text-uppercase text-muted fw-bold">Ventas de hoy</div><div class="h4 fw-bold mb-1">Gs. {{ "{:,.0f}".format(resumen_hoy.ventas) }}</div>
+      <div class="small text-muted">{{ resumen_hoy.tickets }} tickets · Efectivo Gs. {{ "{:,.0f}".format(resumen_hoy.efectivo) }}</div><div class="small text-muted">Tarjeta / QR Gs. {{ "{:,.0f}".format(resumen_hoy.digital) }}</div>
+    </div></div></div>
+    <div class="col-xl-3 col-md-6"><div class="card h-100 border-0 border-start border-4 border-success shadow-sm rounded-4"><div class="card-body">
+      <div class="small text-uppercase text-muted fw-bold">Ventas del mes</div><div class="h4 fw-bold text-success mb-1">Gs. {{ "{:,.0f}".format(resumen_mes.ventas) }}</div>
+      <div class="small text-muted">{{ resumen_mes.tickets }} tickets · Efectivo Gs. {{ "{:,.0f}".format(resumen_mes.efectivo) }}</div><div class="small text-muted">Tarjeta / QR Gs. {{ "{:,.0f}".format(resumen_mes.digital) }}</div>
+    </div></div></div>
+    <div class="col-xl-3 col-md-6"><div class="card h-100 border-0 border-start border-4 border-warning shadow-sm rounded-4"><div class="card-body">
+      <div class="small text-uppercase text-muted fw-bold">Ingresos / egresos de caja hoy</div><div class="fw-bold text-success">+ Gs. {{ "{:,.0f}".format(movimientos_resumen_hoy.ingreso) }}</div><div class="fw-bold text-danger">− Gs. {{ "{:,.0f}".format(movimientos_resumen_hoy.egreso) }}</div><div class="small text-muted">Movimientos adicionales de caja</div>
+    </div></div></div>
+    <div class="col-xl-3 col-md-6"><div class="card h-100 border-0 border-start border-4 border-info shadow-sm rounded-4"><div class="card-body">
+      <div class="small text-uppercase text-muted fw-bold">Resultado del mes</div><div class="h4 fw-bold text-info mb-1">Gs. {{ "{:,.0f}".format(resultado_despues_egresos_mes) }}</div>
+      <div class="small text-muted">Ventas − egresos de caja − P/CONSUMO</div><div class="small text-muted">Margen bruto: Gs. {{ "{:,.0f}".format(resumen_mes.margen_bruto) }}</div>
+    </div></div></div>
+  </div>
+
+  <div class="accordion shadow-sm" id="contabilidadReportes">
+    <div class="accordion-item">
+      <h2 class="accordion-header"><button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#resumenCaja" aria-expanded="true"><i class="bi bi-wallet2 text-primary me-2"></i>Resumen de caja y resultado · hoy y mes</button></h2>
+      <div id="resumenCaja" class="accordion-collapse collapse show" data-bs-parent="#contabilidadReportes"><div class="accordion-body table-responsive">
+        <table class="table table-sm table-hover align-middle mb-2"><thead class="table-light"><tr><th>Movimiento</th><th class="text-end">Hoy</th><th class="text-end">Mes</th></tr></thead><tbody>
+          <tr><td>Ventas en efectivo</td><td class="text-end">Gs. {{ "{:,.0f}".format(resumen_hoy.efectivo) }}</td><td class="text-end">Gs. {{ "{:,.0f}".format(resumen_mes.efectivo) }}</td></tr>
+          <tr><td>Ventas con tarjeta / QR</td><td class="text-end">Gs. {{ "{:,.0f}".format(resumen_hoy.digital) }}</td><td class="text-end">Gs. {{ "{:,.0f}".format(resumen_mes.digital) }}</td></tr>
+          <tr><td>Ventas fiadas</td><td class="text-end">Gs. {{ "{:,.0f}".format(resumen_hoy.fiado) }}</td><td class="text-end">Gs. {{ "{:,.0f}".format(resumen_mes.fiado) }}</td></tr>
+          <tr><td>P/CONSUMO</td><td class="text-end text-danger">− Gs. {{ "{:,.0f}".format(resumen_hoy.consumo) }}</td><td class="text-end text-danger">− Gs. {{ "{:,.0f}".format(resumen_mes.consumo) }}</td></tr>
+          <tr><td>Ingresos de caja</td><td class="text-end text-success">Gs. {{ "{:,.0f}".format(movimientos_resumen_hoy.ingreso) }}</td><td class="text-end text-success">Gs. {{ "{:,.0f}".format(movimientos_resumen_mes.ingreso) }}</td></tr>
+          <tr><td>Egresos de caja</td><td class="text-end text-danger">Gs. {{ "{:,.0f}".format(movimientos_resumen_hoy.egreso) }}</td><td class="text-end text-danger">Gs. {{ "{:,.0f}".format(movimientos_resumen_mes.egreso) }}</td></tr>
+          <tr class="fw-bold table-light"><td>Ventas − egresos − P/CONSUMO</td><td class="text-end">Gs. {{ "{:,.0f}".format(resultado_despues_egresos_hoy) }}</td><td class="text-end">Gs. {{ "{:,.0f}".format(resultado_despues_egresos_mes) }}</td></tr>
+        </tbody></table><div class="small text-muted">Las ventas se presentan por separado de los movimientos extra de caja para evitar duplicar cobros.</div>
+      </div></div>
+    </div>
+
+    <div class="accordion-item">
+      <h2 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#libroContable"><i class="bi bi-journal-text text-success me-2"></i>Libro contable unificado · {{ nombre_mes }} <span class="badge text-bg-secondary ms-2">{{ libro_contable|length }} registros</span></button></h2>
+      <div id="libroContable" class="accordion-collapse collapse" data-bs-parent="#contabilidadReportes"><div class="accordion-body">
+        <p class="small text-muted">Ventas de mercadería, ingresos y egresos de caja en una sola lista. Los movimientos vinculados a pagos fiados, proveedores o cambios de medio quedan protegidos para no descuadrar otras cuentas.</p>
+        <div class="table-responsive" style="max-height: 650px"><table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light sticky-top"><tr><th>Fecha</th><th>Tipo</th><th>Concepto / detalle</th><th>Medio</th><th>Usuario</th><th class="text-end">Monto</th><th>Acción</th></tr></thead><tbody>
+          {% for registro in libro_contable %}
+          <tr>
+            <td class="text-nowrap">{{ registro.fecha.strftime('%d/%m/%Y %H:%M') }}</td>
+            <td><span class="badge {% if registro.tipo == 'Egreso de caja' or registro.tipo == 'P/CONSUMO' %}text-bg-danger{% elif registro.tipo == 'Ingreso de caja' %}text-bg-success{% else %}text-bg-primary{% endif %}">{{ registro.tipo }}</span></td>
+            <td style="min-width:220px">{{ registro.concepto }}</td><td>{{ registro.medio }}</td><td>{{ registro.usuario }}</td>
+            <td class="text-end fw-semibold {% if registro.tipo == 'Egreso de caja' or registro.tipo == 'P/CONSUMO' %}text-danger{% else %}text-success{% endif %}">Gs. {{ "{:,.0f}".format(registro.monto) }}</td>
+            <td>{% if registro.origen == 'caja' and registro.pendiente %}<span class="badge text-bg-warning">Pendiente en Modificaciones</span>{% elif registro.origen == 'caja' and registro.editable %}<details><summary class="text-primary small" role="button">Editar</summary>
+              <form class="border rounded p-2 mt-2 bg-light" method="post" action="{{ url_for('editar_movimiento_panel_contable', movimiento_id=registro.id) }}">
+                <label class="form-label small mb-1">Rubro</label>
+                <select name="categoria" class="form-select form-select-sm mb-2" required>
+                  {% if registro.tipo == 'Egreso de caja' %}
+                    {% for key, label in categorias_gasto.items() %}<option value="{{ key }}" {% if registro.categoria == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                    <option value="otros" {% if registro.categoria == 'otros' %}selected{% endif %}>Otros egresos</option>
+                  {% else %}
+                    {% for key, label in categorias_ingreso.items() %}<option value="{{ key }}" {% if registro.categoria == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                    <option value="libre" {% if registro.categoria == 'otro' %}selected{% endif %}>Otro ingreso / concepto libre</option>
+                  {% endif %}
+                </select>
+                <label class="form-label small mb-1">Detalle</label><input class="form-control form-control-sm mb-2" name="detalle" maxlength="150" value="{{ registro.detalle }}" required>
+                <label class="form-label small mb-1">Monto (Gs.)</label><input class="form-control form-control-sm mb-2" name="monto" type="number" min="1" step="1" value="{{ registro.monto|int }}" required>
+                <label class="form-label small mb-1">Medio</label><select class="form-select form-select-sm mb-2" name="medio_pago" required>
+                  <option value="efectivo" {% if registro.medio == 'Efectivo' %}selected{% endif %}>Efectivo</option><option value="tarjeta" {% if registro.medio == 'Tarjeta / QR' %}selected{% endif %}>Tarjeta / QR</option><option value="transferencia" {% if registro.medio == 'Transferencia' %}selected{% endif %}>Transferencia</option>
+                </select><button class="btn btn-sm btn-success w-100" type="submit">Guardar cambios</button>
+              </form></details>{% elif registro.origen == 'caja' %}<span class="small text-muted" title="Vinculado a otra cuenta o movimiento">Protegido</span>{% else %}<span class="small text-muted">Venta</span>{% endif %}</td>
+          </tr>
+          {% else %}<tr><td colspan="7" class="text-center text-muted py-4">No hay movimientos para este mes.</td></tr>{% endfor %}
+          </tbody></table></div>
+      </div></div>
+    </div>
+
+    <div class="accordion-item">
+      <h2 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#modificaciones" aria-expanded="false"><i class="bi bi-inbox text-warning me-2"></i>MODIFICACIONES · Pendientes de rubro <span class="badge text-bg-danger ms-2">{{ egresos_pendientes|length }} pendientes · Gs. {{ "{:,.0f}".format(egresos_pendientes_total) }}</span></button></h2>
+      <div id="modificaciones" class="accordion-collapse collapse" data-bs-parent="#contabilidadReportes"><div class="accordion-body">
+        <p class="small text-muted">Los egresos registrados en Caja llegan aquí para que Contabilidad les asigne un rubro. Al guardar, se concilian y pasan al panel de egresos clasificados.</p>
+        <div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead class="table-light"><tr><th>Fecha</th><th>Detalle / motivo</th><th>Medio</th><th>Registrado por</th><th class="text-end">Monto</th><th>Asignar rubro</th></tr></thead><tbody>
+          {% for movimiento in egresos_pendientes %}<tr>
+            <td class="text-nowrap">{{ movimiento.fecha.strftime('%d/%m/%Y %H:%M') }}</td><td>{{ movimiento.concepto }}</td>
+            <td>{{ 'Tarjeta / QR' if movimiento.medio_pago == 'tarjeta' else 'Transferencia' if movimiento.medio_pago == 'transferencia' else 'Efectivo' }}</td><td>{{ movimiento.usuario }}</td>
+            <td class="text-end fw-semibold text-danger">Gs. {{ "{:,.0f}".format(movimiento.monto) }}</td>
+            <td><form method="post" action="{{ url_for('actualizar_rubro_egreso_contable', movimiento_id=movimiento.id) }}" class="d-flex gap-1 align-items-center" style="min-width:245px">
+                <select class="form-select form-select-sm" name="categoria" aria-label="Rubro contable" required>
+                  {% for key, label in categorias_gasto.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}<option value="otros">Otros egresos</option>
+                </select><button class="btn btn-sm btn-success" type="submit">Conciliar</button>
+              </form></td>
+          </tr>{% else %}<tr><td colspan="6" class="text-center text-muted py-4">No hay egresos pendientes de clasificar.</td></tr>{% endfor %}
+        </tbody></table></div>
+      </div></div>
+    </div>
+
+    <div class="accordion-item">
+      <h2 class="accordion-header"><button class="accordion-button {% if not rubro_filtro_egresos %}collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#egresos" aria-expanded="{{ 'true' if rubro_filtro_egresos else 'false' }}"><i class="bi bi-receipt-cutoff text-danger me-2"></i>Egresos clasificados · Conciliación del mes <span class="badge text-bg-danger ms-2">Gs. {{ "{:,.0f}".format(total_egresos_clasificados) }}</span></button></h2>
+      <div id="egresos" class="accordion-collapse collapse {% if rubro_filtro_egresos %}show{% endif %}" data-bs-parent="#contabilidadReportes"><div class="accordion-body">
+        <p class="small text-muted">Totales de egresos ya clasificados durante {{ nombre_mes }}. Selecciona un rubro para filtrar sus movimientos y cambiar su clasificación.</p>
+        <div class="row g-3 mb-3"><div class="col-lg-5"><div class="table-responsive"><table class="table table-sm table-hover mb-0"><thead class="table-light"><tr><th>Rubro</th><th class="text-end">Total</th><th class="text-end">%</th></tr></thead><tbody>
+          {% for gasto in gastos_por_categoria %}<tr class="{% if rubro_filtro_egresos == gasto.categoria %}table-primary{% endif %}"><td><a class="link-dark text-decoration-none fw-semibold" href="{{ url_for('panel_gerencial', rubro=gasto.categoria) }}#egresos" title="Filtrar movimientos de {{ gasto.categoria }}">{{ gasto.categoria }}</a></td><td class="text-end fw-semibold text-danger">Gs. {{ "{:,.0f}".format(gasto.monto) }}</td><td class="text-end">{{ "{:,.1f}".format(gasto.porcentaje) }}%</td></tr>{% else %}<tr><td colspan="3" class="text-center text-muted">No hay egresos clasificados este mes.</td></tr>{% endfor %}
+        </tbody></table><div class="small text-muted mt-2">Gastos operativos clasificados: Gs. {{ "{:,.0f}".format(gastos_operativos_mes) }}</div></div></div>
+        <div class="col-lg-7">
+          {% if rubro_filtro_egresos %}<div class="d-flex justify-content-between align-items-center gap-2 mb-2 small"><span>Filtrado por: <strong>{{ rubro_filtro_egresos }}</strong></span><a class="link-primary" href="{{ url_for('panel_gerencial') }}#egresos">Ver todos</a></div>{% endif %}
+          <div class="table-responsive" style="max-height:520px"><table class="table table-sm table-hover align-middle"><thead class="table-light sticky-top"><tr><th>Fecha</th><th>Rubro / editar</th><th>Concepto / motivo</th><th>Usuario</th><th class="text-end">Monto</th><th>Modificado por / fecha</th></tr></thead><tbody>
+          {% for fila in egresos_clasificados_vista %}{% set movimiento = fila.movimiento %}<tr>
+            <td class="text-nowrap">{{ movimiento.fecha.strftime('%d/%m/%Y %H:%M') }}</td><td><span>{{ fila.categoria }}</span>
+              {% if fila.editable %}<details class="mt-1"><summary class="small text-primary" role="button">Modificar rubro</summary>
+                <form method="post" action="{{ url_for('actualizar_rubro_egreso_contable', movimiento_id=movimiento.id) }}" class="border rounded p-2 mt-1 bg-light" style="min-width:190px">
+                  <input type="hidden" name="rubro_filtro" value="{{ rubro_filtro_egresos }}">
+                  <select class="form-select form-select-sm mb-2" name="categoria" aria-label="Nuevo rubro" required>
+                    {% for key, label in categorias_gasto.items() %}<option value="{{ key }}" {% if movimiento.rubro_contable == key or (not movimiento.rubro_contable and fila.categoria == label) %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                    <option value="otros" {% if movimiento.rubro_contable == 'otros' or fila.categoria == 'Otros egresos' %}selected{% endif %}>Otros egresos</option>
+                  </select>
+                  <button class="btn btn-sm btn-success w-100" type="submit">Guardar rubro</button>
+                </form>
+              </details>{% else %}<small class="d-block text-muted">Protegido</small>{% endif %}
+            </td><td>{{ movimiento.concepto }}</td><td>{{ movimiento.usuario }}</td>
+            <td class="text-end fw-semibold text-danger">Gs. {{ "{:,.0f}".format(movimiento.monto) }}</td>
+            <td>{% if movimiento.rubro_modificado_por %}<span>{{ movimiento.rubro_modificado_por }}</span><small class="d-block text-muted">{{ movimiento.rubro_modificado_en.strftime('%d/%m/%Y %H:%M') if movimiento.rubro_modificado_en else '' }}</small>{% else %}<span class="small text-muted">Clasificación previa</span>{% endif %}</td>
+          </tr>{% else %}<tr><td colspan="6" class="text-center text-muted">{% if rubro_filtro_egresos %}No hay movimientos para este rubro.{% else %}No hay egresos clasificados este mes.{% endif %}</td></tr>{% endfor %}
+        </tbody></table></div></div></div>
+      </div></div>
+    </div>
+    <div class="accordion-item">
+      <h2 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#consumos"><i class="bi bi-cup-hot text-warning me-2"></i>P/CONSUMO · descontado del resultado</button></h2>
+      <div id="consumos" class="accordion-collapse collapse" data-bs-parent="#contabilidadReportes"><div class="accordion-body">
+        <div class="d-flex flex-wrap gap-4 mb-3"><strong>Hoy: <span class="text-danger">− Gs. {{ "{:,.0f}".format(resumen_hoy.consumo) }}</span></strong><strong>Mes: <span class="text-danger">− Gs. {{ "{:,.0f}".format(resumen_mes.consumo) }}</span></strong></div>
+        <div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead class="table-light"><tr><th>Fecha</th><th>Ticket</th><th>Detalle</th><th>Usuario</th><th class="text-end">Monto</th></tr></thead><tbody>
+          {% for consumo in consumos_mes %}<tr><td>{{ consumo.fecha.strftime('%d/%m/%Y %H:%M') }}</td><td>#{{ consumo.id }}</td><td>{{ consumo.detalle }}</td><td>{{ consumo.cajero }}</td><td class="text-end fw-semibold text-danger">− Gs. {{ "{:,.0f}".format(consumo.total) }}</td></tr>{% else %}<tr><td colspan="5" class="text-center text-muted">No hay P/CONSUMO este mes.</td></tr>{% endfor %}
+        </tbody></table></div>
+      </div></div>
+    </div>
+
+    <div class="accordion-item">
+      <h2 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ventas"><i class="bi bi-graph-up-arrow text-primary me-2"></i>Ventas diarias y productos más vendidos</button></h2>
+      <div id="ventas" class="accordion-collapse collapse" data-bs-parent="#contabilidadReportes"><div class="accordion-body"><div class="row g-4">
+        <div class="col-xl-6"><h2 class="h6 fw-bold">Productos más vendidos · {{ nombre_mes }}</h2><div class="table-responsive"><table class="table table-sm table-hover"><thead class="table-light"><tr><th>#</th><th>Producto</th><th>Código</th><th class="text-end">Cantidad</th></tr></thead><tbody>
+          {% for producto in productos_mas_vendidos %}<tr><td>{{ loop.index }}</td><td>{{ producto.nombre }}</td><td><small>{{ producto.codigo_barras }}</small></td><td class="text-end fw-bold text-success">{{ producto.cantidad|formato_stock }}</td></tr>{% else %}<tr><td colspan="4" class="text-center text-muted">No hay ventas este mes.</td></tr>{% endfor %}
+        </tbody></table></div></div>
+        <div class="col-xl-6"><h2 class="h6 fw-bold">Ingresos diarios por ventas · {{ nombre_mes }}</h2><div class="table-responsive" style="max-height:360px"><table class="table table-sm table-hover"><thead class="table-light sticky-top"><tr><th>Fecha</th><th class="text-end">Efectivo</th><th class="text-end">Tarjeta / QR</th><th class="text-end">Fiado</th><th class="text-end">Total</th></tr></thead><tbody>
+          {% for dia in ingresos_diarios_mes %}<tr><td>{{ dia.fecha.strftime('%d/%m') }}</td><td class="text-end">Gs. {{ "{:,.0f}".format(dia.resumen.efectivo) }}</td><td class="text-end">Gs. {{ "{:,.0f}".format(dia.resumen.digital) }}</td><td class="text-end">Gs. {{ "{:,.0f}".format(dia.resumen.fiado) }}</td><td class="text-end fw-semibold">Gs. {{ "{:,.0f}".format(dia.resumen.ventas) }}</td></tr>{% else %}<tr><td colspan="5" class="text-center text-muted">No hay ventas este mes.</td></tr>{% endfor %}
+        </tbody></table></div></div>
+      </div></div></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

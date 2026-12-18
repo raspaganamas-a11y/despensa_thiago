@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+    .dashboard-emergency-row {
+        display: flex;
+        align-items: stretch;
+        gap: 16px;
+        margin-bottom: 1rem;
+    }
+
+    .dashboard-emergency-card {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .dashboard-boletas {
+        flex: 0 0 180px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 0;
+        border-radius: 12px;
+        background-color: #ec4899;
+        color: #fff;
+        font-weight: 700;
+        text-decoration: none;
+        transition: background-color 0.15s ease;
+    }
+
+    .dashboard-boletas:hover,
+    .dashboard-boletas:focus-visible {
+        background-color: #db2777;
+        color: #fff;
+    }
+
+    @media (max-width: 768px) {
+        .dashboard-emergency-row {
+            flex-direction: column;
+        }
+
+        .dashboard-boletas {
+            flex: 0 0 auto;
+            width: 100%;
+            min-height: 110px;
+        }
+    }
+</style>
+
+{# ===== Estado de emergencia y acceso a boletas ===== #}
+<div class="dashboard-emergency-row">
+    <div class="card border-2 shadow-sm dashboard-emergency-card">
+        <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h5 class="mb-1">
+                    <i class="bi bi-bell-fill text-danger me-2"></i>Emergencia de seguridad
+                </h5>
+                <small class="text-muted">
+                    {% if estado_emergencia and estado_emergencia.activo %}
+                        El servicio de alerta de emergencia está disponible.
+                    {% else %}
+                        El servicio de alerta de emergencia está temporalmente fuera de servicio.
+                    {% endif %}
+                </small>
+            </div>
+
+            {% if estado_emergencia and estado_emergencia.activo %}
+                <form method="POST"
+                      action="{{ url_for('enviar_alerta_emergencia') }}"
+                      class="m-0"
+                      onsubmit="return confirm('¿Enviar alerta de emergencia por WhatsApp?');">
+                    <input type="hidden" name="csrf_token" value="{{ session.get('_emergency_csrf', '') }}">
+                    <input type="hidden" name="origen" value="index">
+                    <button type="submit" class="btn btn-danger fw-bold px-3 py-2">
+                        🚨 Enviar emergencia
+                    </button>
+                </form>
+            {% else %}
+                <span class="badge rounded-pill bg-secondary px-3 py-2">
+                    FUERA DE SERVICIO
+                </span>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if session.get('user_id') %}
+        <a href="{{ url_for('raspaganamas_pagina') }}"
+           class="dashboard-boletas">
+            🎟️ Boletas
+        </a>
+    {% endif %}
+</div>
+
+{# ===== Estado de soporte ===== #}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 px-1">
+    {% if estado_soporte and estado_soporte.en_linea %}
+        <span class="badge rounded-pill bg-success px-3 py-2">● SOPORTE EN LÍNEA</span>
+    {% else %}
+        <span class="badge rounded-pill bg-secondary px-3 py-2">● SOPORTE DESCONECTADO</span>
+    {% endif %}
+
+    <small class="text-muted">
+        Última vez en línea:
+        {{ estado_soporte.ultima_vez_en_linea.strftime('%d/%m/%Y %H:%M') if estado_soporte and estado_soporte.ultima_vez_en_linea else 'sin registro' }}
+    </small>
+
+    <a href="{{ url_for('soporte') }}" class="small">Administrar desde Soporte</a>
+</div>
+
+{# ===== Panel general ===== #}
+<div class="p-4 mb-4 bg-white rounded-4 shadow-sm border-0">
+    <div class="container-fluid py-2">
+        <h1 class="display-6 fw-bold text-dark">Panel de Control General</h1>
+        {% include "_noticias_marquee.html" %}
+        <p class="fs-6 text-muted">Gestión comercial, control de caja y auditoría en tiempo real.</p>
+        <hr class="my-3">
+
+        <div class="row text-center mt-3">
+            <div class="col-md-4 mb-3">
+                <div class="card text-bg-primary shadow-sm border-0 rounded-4">
+                    <div class="card-body py-3">
+                        <h6 class="card-title text-uppercase fw-bold">Productos en Inventario</h6>
+                        <h2 class="display-6 fw-bold">{{ total_productos }}</h2>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4 mb-3">
+                <div class="card text-bg-success shadow-sm border-0 rounded-4">
+                    <div class="card-body py-3">
+                        <h6 class="card-title text-uppercase fw-bold">Ingresos Totales Hoy</h6>
+                        <h2 class="display-6 fw-bold">Gs. {{ "{:,.0f}".format(ingresos_hoy) }}</h2>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4 mb-3">
+                <div class="card text-bg-warning shadow-sm border-0 text-dark rounded-4">
+                    <div class="card-body py-3">
+                        <h6 class="card-title text-uppercase fw-bold">Ventas Registradas Hoy</h6>
+                        <h2 class="display-6 fw-bold">{{ ventas_hoy }}</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- HISTORIAL DE ACCESOS / INICIOS DE SESIÓN -->
+<div class="card shadow border-0 rounded-4">
+    <div class="card-header bg-dark text-white fw-bold py-3">
+        🔐 Auditoría: Historial de Inicios de Sesión al Sistema
+    </div>
+
+    <div class="card-body table-responsive p-0">
+        <table class="table table-striped align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Usuario</th>
+                    <th>Rol</th>
+                    <th>Fecha y Hora Exacta de Ingreso</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs_logins %}
+                    <tr>
+                        <td class="fw-bold">👤 {{ log.username }}</td>
+                        <td>
+                            <span class="badge {% if log.rol == 'admin_sistema' %}bg-danger{% elif log.rol == 'administrador' %}bg-primary{% else %}bg-success{% endif %}">
+                                {{ log.rol }}
+                            </span>
+                        </td>
+                        <td>📅 {{ log.fecha_hora.strftime('%d/%m/%Y %H:%M:%S') }}</td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="3" class="text-center text-muted py-3">
+                            No hay registros de inicio de sesión recientes.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
